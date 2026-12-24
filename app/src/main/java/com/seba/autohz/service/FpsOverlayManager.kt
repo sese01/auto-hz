@@ -114,9 +114,10 @@ class FpsOverlayManager(private val context: Context) {
         tv.text = "$hz Hz"
         tv.setTextColor(
             when {
-                hz <= 65 -> Color.parseColor("#34C759") // Verde: ahorrando batería
-                hz <= 95 -> Color.parseColor("#FFD60A") // Ámbar: equilibrado
-                else -> Color.parseColor("#FFFFFF")     // Blanco: máxima fluidez
+                hz <= 65 -> Color.parseColor("#34C759")  // Verde: ahorrando batería (60 Hz)
+                hz <= 95 -> Color.parseColor("#FFD60A")  // Ámbar: equilibrado (90 Hz)
+                hz >= 135 -> Color.parseColor("#64D2FF") // Cian: máximo panel (144 Hz)
+                else -> Color.parseColor("#FFFFFF")      // Blanco: fluidez alta (120 Hz)
             }
         )
     }

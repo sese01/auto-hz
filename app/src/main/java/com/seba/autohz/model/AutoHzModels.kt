@@ -40,5 +40,7 @@ data class AutoHzStatus(
     val hasWriteSettings: Boolean = false,
     val hasWriteSecureSettings: Boolean = false,
     val hasOverlayPermission: Boolean = false,
+    val supportedRates: List<Int> = listOf(60, 90, 120, 144),
+    val deviceLabel: String = "",
     val logs: List<HzLogEntry> = emptyList()
 )

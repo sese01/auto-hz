@@ -120,6 +120,8 @@ class AutoHzService : Service() {
         val hasWs = RefreshRateApplier.hasWriteSettings(this)
         val hasWss = RefreshRateApplier.hasWriteSecureSettings(this)
         val hasOverlay = Settings.canDrawOverlays(this)
+        val supportedRates = RefreshRateApplier.detectSupportedRates(this)
+        val deviceLabel = RefreshRateApplier.deviceLabel()
 
         if (!cfg.enabled) {
             overlayManager.hide()
@@ -131,14 +133,16 @@ class AutoHzService : Service() {
                     telemetry = telemetry,
                     hasWriteSettings = hasWs,
                     hasWriteSecureSettings = hasWss,
-                    hasOverlayPermission = hasOverlay
+                    hasOverlayPermission = hasOverlay,
+                    supportedRates = supportedRates,
+                    deviceLabel = deviceLabel
                 )
             }
             updateNotification(current, "Motor en pausa")
             return
         }
 
-        val decision = HzDecisionEngine.decide(cfg, telemetry)
+        val decision = HzDecisionEngine.decide(cfg, telemetry, supportedRates)
         if (decision.targetHz != lastAppliedHz) {
             val applied = RefreshRateApplier.applyHz(this, decision.targetHz)
             if (applied) {
@@ -164,7 +168,9 @@ class AutoHzService : Service() {
                 telemetry = telemetry,
                 hasWriteSettings = hasWs,
                 hasWriteSecureSettings = hasWss,
-                hasOverlayPermission = hasOverlay
+                hasOverlayPermission = hasOverlay,
+                supportedRates = supportedRates,
+                deviceLabel = deviceLabel
             )
         }
         updateNotification(shownHz, shownReason)

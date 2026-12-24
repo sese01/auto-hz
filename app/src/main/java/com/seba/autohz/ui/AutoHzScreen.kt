@@ -56,12 +56,21 @@ fun AutoHzScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "AutoHz",
-            color = TextPrimary,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Column {
+            Text(
+                text = "AutoHz",
+                color = TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (status.deviceLabel.isNotEmpty() || status.supportedRates.isNotEmpty()) {
+                Text(
+                    text = "${status.deviceLabel} · ${status.supportedRates.joinToString(" / ")} Hz",
+                    color = TextSecondary,
+                    fontSize = 12.sp
+                )
+            }
+        }
 
         // Hero Card
         Column(
@@ -118,12 +127,8 @@ fun AutoHzScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val modes: List<Pair<String, Int?>> = listOf(
-                "Auto" to null,
-                "60 Hz" to 60,
-                "90 Hz" to 90,
-                "120 Hz" to 120
-            )
+            val modes: List<Pair<String, Int?>> =
+                listOf("Auto" to null) + status.supportedRates.map { "$it" to it }
             modes.forEach { (label, value) ->
                 val selected = config.manualOverrideHz == value
                 Box(
@@ -172,7 +177,7 @@ fun AutoHzScreen(
             )
             HorizontalDivider(color = BorderHairline)
             ToggleRow(
-                title = "120 Hz al cargar",
+                title = "Máximo Hz al cargar (${status.supportedRates.maxOrNull() ?: 144} Hz)",
                 subtitle = "Máxima fluidez mientras está conectado",
                 checked = config.boostOnCharge,
                 onCheckedChange = { v -> onUpdateConfig { it.copy(boostOnCharge = v) } }

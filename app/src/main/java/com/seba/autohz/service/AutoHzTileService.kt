@@ -12,13 +12,11 @@ class AutoHzTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        val rates = com.seba.autohz.engine.RefreshRateApplier.detectSupportedRates(this)
+        val cycle: List<Int?> = listOf(null) + rates
         val current = ConfigStore.load(this).manualOverrideHz
-        val next = when (current) {
-            null -> 60
-            60 -> 90
-            90 -> 120
-            else -> null
-        }
+        val idx = cycle.indexOf(current)
+        val next = cycle[(idx + 1) % cycle.size]
         ConfigStore.update(this) { it.copy(enabled = true, manualOverrideHz = next) }
         AutoHzService.triggerEvaluate(this)
         refreshTile()
