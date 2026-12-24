@@ -139,6 +139,8 @@ class AutoHzService : Service() {
         if (batteryIntent?.action == Intent.ACTION_SCREEN_OFF) {
             isIdle = true
             idleMonitor.stop()
+            // Do not force a 60Hz modeset while screen is already off (saves 0 battery and avoids unlock lag)
+            return
         } else if (batteryIntent?.action == Intent.ACTION_SCREEN_ON) {
             isIdle = false
             lastForegroundPkg = RefreshRateApplier.getForegroundPackage(this)
