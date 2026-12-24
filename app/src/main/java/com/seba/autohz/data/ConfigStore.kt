@@ -49,7 +49,18 @@ object ConfigStore {
                     idleDropTo60Hz = j.optBoolean("idleDropTo60Hz", true),
                     idleDelaySeconds = j.optInt("idleDelaySeconds", 2),
                     videoApps60Hz = j.optBoolean("videoApps60Hz", true),
-                    gameApps144Hz = j.optBoolean("gameApps144Hz", true)
+                    gameApps144Hz = j.optBoolean("gameApps144Hz", true),
+                    customAppRates = buildMap {
+                        val obj = j.optJSONObject("customAppRates")
+                        if (obj != null) {
+                            val keys = obj.keys()
+                            while (keys.hasNext()) {
+                                val k = keys.next()
+                                val v = obj.optInt(k, 0)
+                                if (v > 0) put(k, v)
+                            }
+                        }
+                    }
                 )
             }.getOrDefault(AutoHzConfig())
         } else {
@@ -79,6 +90,9 @@ object ConfigStore {
             put("idleDelaySeconds", next.idleDelaySeconds)
             put("videoApps60Hz", next.videoApps60Hz)
             put("gameApps144Hz", next.gameApps144Hz)
+            put("customAppRates", JSONObject().apply {
+                next.customAppRates.forEach { (k, v) -> if (v > 0) put(k, v) }
+            })
             put("logs", JSONArray())
         }
         runCatching { file.writeText(j.toString(2)) }

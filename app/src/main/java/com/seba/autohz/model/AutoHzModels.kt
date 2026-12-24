@@ -13,7 +13,8 @@ data class AutoHzConfig(
     val idleDropTo60Hz: Boolean = true,
     val idleDelaySeconds: Int = 2,
     val videoApps60Hz: Boolean = true,
-    val gameApps144Hz: Boolean = true
+    val gameApps144Hz: Boolean = true,
+    val customAppRates: Map<String, Int> = emptyMap()
 )
 
 data class DeviceTelemetry(

@@ -40,6 +40,10 @@ object HzDecisionEngine {
         if (t.tempC >= config.thermalLimitC) {
             return HzDecision(minHz, "Protección térmica (${"%.1f".format(t.tempC)}°C)")
         }
+        val customHz = t.foregroundPackage?.let { config.customAppRates[it] }
+        if (customHz != null && customHz > 0) {
+            return HzDecision(customHz, "Regla de app ($customHz Hz)")
+        }
         if (config.gameApps144Hz && t.isForegroundGame) {
             return HzDecision(maxHz, "Juego detectado ($maxHz Hz)")
         }

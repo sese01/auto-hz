@@ -1,5 +1,6 @@
 package com.seba.autohz.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,20 +12,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,12 +53,15 @@ import com.seba.autohz.ui.theme.TextMuted
 import com.seba.autohz.ui.theme.TextPrimary
 import com.seba.autohz.ui.theme.TextSecondary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutoHzScreen(
     config: AutoHzConfig,
     status: AutoHzStatus,
     onUpdateConfig: ((AutoHzConfig) -> AutoHzConfig) -> Unit
 ) {
+    val context = LocalContext.current
+    var showAppRulesSheet by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -234,6 +250,28 @@ fun AutoHzScreen(
             )
         }
 
+        // Per-App Rules Button
+        CardSection {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAppRulesSheet = true }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Reglas por aplicación", color = TextPrimary, fontSize = 15.sp)
+                    Text(
+                        "${config.customAppRates.size} regla(s) activa(s) · Toca para configurar",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+                Text("Configurar →", color = AccentGreen, fontSize = 13.sp)
+            }
+        }
+
         // Recent Log
         if (status.logs.isNotEmpty()) {
             CardSection {
@@ -269,6 +307,97 @@ fun AutoHzScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    if (showAppRulesSheet) {
+        val maxHz = status.supportedRates.maxOrNull() ?: 144
+        val installedApps = remember {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(intent, 0)
+                .mapNotNull { ri ->
+                    val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkg == context.packageName) return@mapNotNull null
+                    val label = ri.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+                    pkg to label
+                }
+                .distinctBy { it.first }
+                .sortedBy { it.second.lowercase() }
+        }
+        var filterQuery by remember { mutableStateOf("") }
+        val filtered = remember(filterQuery, installedApps) {
+            val q = filterQuery.trim().lowercase()
+            if (q.isEmpty()) installedApps else installedApps.filter {
+                it.second.lowercase().contains(q) || it.first.lowercase().contains(q)
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { showAppRulesSheet = false },
+            containerColor = SurfaceElevated
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Text("Reglas por aplicación", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    "Toca una app para alternar: Auto → 60 Hz → $maxHz Hz",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+                )
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    placeholder = { Text("Buscar app...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyColumn(modifier = Modifier.heightIn(max = 380.dp)) {
+                    items(filtered, key = { it.first }) { (pkg, label) ->
+                        val ruleHz = config.customAppRates[pkg]
+                        val ruleLabel = ruleHz?.let { "$it Hz" } ?: "Auto"
+                        val ruleColor = when (ruleHz) {
+                            60 -> AccentGreen
+                            maxHz -> AccentAmber
+                            else -> TextMuted
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onUpdateConfig { cfg ->
+                                        val next = cfg.customAppRates.toMutableMap()
+                                        when (cfg.customAppRates[pkg]) {
+                                            null -> next[pkg] = 60
+                                            60 -> next[pkg] = maxHz
+                                            else -> next.remove(pkg)
+                                        }
+                                        cfg.copy(customAppRates = next)
+                                    }
+                                }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(label, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(ruleLabel, color = ruleColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                        HorizontalDivider(color = BorderHairline, thickness = 0.5.dp)
+                    }
+                }
+                TextButton(
+                    onClick = { showAppRulesSheet = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Listo", color = TextPrimary)
+                }
+            }
+        }
     }
 }
 
