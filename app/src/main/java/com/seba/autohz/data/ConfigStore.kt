@@ -48,7 +48,8 @@ object ConfigStore {
                     showFpsOverlay = j.optBoolean("showFpsOverlay", false),
                     idleDropTo60Hz = j.optBoolean("idleDropTo60Hz", true),
                     idleDelaySeconds = j.optInt("idleDelaySeconds", 2),
-                    videoApps60Hz = j.optBoolean("videoApps60Hz", true)
+                    videoApps60Hz = j.optBoolean("videoApps60Hz", true),
+                    gameApps144Hz = j.optBoolean("gameApps144Hz", true)
                 )
             }.getOrDefault(AutoHzConfig())
         } else {
@@ -77,6 +78,7 @@ object ConfigStore {
             put("idleDropTo60Hz", next.idleDropTo60Hz)
             put("idleDelaySeconds", next.idleDelaySeconds)
             put("videoApps60Hz", next.videoApps60Hz)
+            put("gameApps144Hz", next.gameApps144Hz)
             put("logs", JSONArray())
         }
         runCatching { file.writeText(j.toString(2)) }

@@ -145,6 +145,7 @@ class AutoHzService : Service() {
             lastFgCheckMs = System.currentTimeMillis()
         }
 
+        val isGame = RefreshRateApplier.isGamePackage(this, lastForegroundPkg)
         val telemetry = DeviceTelemetry(
             batteryPct = pct,
             isCharging = charging,
@@ -153,7 +154,8 @@ class AutoHzService : Service() {
             screenOn = screenOn,
             hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
             isIdle = isIdle,
-            foregroundPackage = lastForegroundPkg
+            foregroundPackage = lastForegroundPkg,
+            isForegroundGame = isGame
         )
 
         val hasWs = RefreshRateApplier.hasWriteSettings(this)
@@ -163,7 +165,7 @@ class AutoHzService : Service() {
         val supportedRates = RefreshRateApplier.detectSupportedRates(this)
         val deviceLabel = RefreshRateApplier.deviceLabel()
 
-        if (cfg.enabled && screenOn && hasOverlay && (cfg.idleDropTo60Hz || cfg.videoApps60Hz)) {
+        if (cfg.enabled && screenOn && hasOverlay && (cfg.idleDropTo60Hz || cfg.videoApps60Hz || cfg.gameApps144Hz)) {
             idleMonitor.start(cfg.idleDelaySeconds * 1000L)
         } else {
             idleMonitor.stop()

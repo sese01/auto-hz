@@ -192,6 +192,13 @@ fun AutoHzScreen(
             )
             HorizontalDivider(color = BorderHairline)
             ToggleRow(
+                title = "144 Hz automático en juegos",
+                subtitle = "Detecta juegos y sube al máximo del panel",
+                checked = config.gameApps144Hz,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(gameApps144Hz = v) } }
+            )
+            HorizontalDivider(color = BorderHairline)
+            ToggleRow(
                 title = "60 Hz automático en videos",
                 subtitle = "YouTube, Netflix, Prime, Disney+, TikTok...",
                 checked = config.videoApps60Hz,
@@ -209,22 +216,12 @@ fun AutoHzScreen(
         // Threshold Sliders
         CardSection {
             ThresholdSlider(
-                label = "Umbral 120 → 90 Hz",
-                valueText = "${config.highBatteryThreshold}%",
-                value = config.highBatteryThreshold.toFloat(),
-                range = 40f..85f,
-                onValueChange = { v ->
-                    onUpdateConfig { it.copy(highBatteryThreshold = v.toInt().coerceAtLeast(it.lowBatteryThreshold + 10)) }
-                }
-            )
-            HorizontalDivider(color = BorderHairline)
-            ThresholdSlider(
                 label = "Umbral 90 → 60 Hz",
                 valueText = "${config.lowBatteryThreshold}%",
                 value = config.lowBatteryThreshold.toFloat(),
                 range = 10f..45f,
                 onValueChange = { v ->
-                    onUpdateConfig { it.copy(lowBatteryThreshold = v.toInt().coerceAtMost(it.highBatteryThreshold - 10)) }
+                    onUpdateConfig { it.copy(lowBatteryThreshold = v.toInt()) }
                 }
             )
             HorizontalDivider(color = BorderHairline)

@@ -24,12 +24,11 @@ object HzDecisionEngine {
         supportedRates: List<Int> = listOf(60, 90, 120, 144)
     ): HzDecision {
         val minHz = supportedRates.minOrNull() ?: 60
-        val maxHz = supportedRates.maxOrNull() ?: 120
-        val highHz = if (120 in supportedRates) 120 else maxHz
+        val maxHz = supportedRates.maxOrNull() ?: 144
         val midHz = if (90 in supportedRates) 90 else minHz
 
         config.manualOverrideHz?.let { forced ->
-            val valid = if (forced in supportedRates) forced else supportedRates.minByOrNull { kotlin.math.abs(it - forced) } ?: highHz
+            val valid = if (forced in supportedRates) forced else supportedRates.minByOrNull { kotlin.math.abs(it - forced) } ?: midHz
             return HzDecision(valid, "Modo manual fijado ($valid Hz)")
         }
         if (!t.screenOn) {
@@ -41,14 +40,14 @@ object HzDecisionEngine {
         if (t.tempC >= config.thermalLimitC) {
             return HzDecision(minHz, "Protección térmica (${"%.1f".format(t.tempC)}°C)")
         }
+        if (config.gameApps144Hz && t.isForegroundGame) {
+            return HzDecision(maxHz, "Juego detectado ($maxHz Hz)")
+        }
         if (config.videoApps60Hz && t.foregroundPackage != null && t.foregroundPackage in VIDEO_PACKAGES) {
-            return HzDecision(minHz, "Video detectado (${minHz} Hz)")
+            return HzDecision(minHz, "Video detectado ($minHz Hz)")
         }
         if (config.idleDropTo60Hz && t.isIdle) {
             return HzDecision(minHz, "Pantalla quieta (${config.idleDelaySeconds}s)")
-        }
-        if (t.isCharging && config.boostOnCharge) {
-            return HzDecision(maxHz, "Cargando · máx ($maxHz Hz)")
         }
         val isNight = t.hourOfDay >= 23 || t.hourOfDay < 7
         if (isNight && config.nightMode60Hz) {
@@ -57,9 +56,6 @@ object HzDecisionEngine {
         if (t.batteryPct < config.lowBatteryThreshold) {
             return HzDecision(minHz, "Batería baja (${t.batteryPct}%)")
         }
-        if (t.batteryPct < config.highBatteryThreshold) {
-            return HzDecision(midHz, "Modo equilibrado (${t.batteryPct}%)")
-        }
-        return HzDecision(highHz, "Batería alta (${t.batteryPct}%)")
+        return HzDecision(midHz, "Uso diario (${midHz} Hz · ${t.batteryPct}%)")
     }
 }

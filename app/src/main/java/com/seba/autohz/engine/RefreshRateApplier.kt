@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -14,7 +15,31 @@ import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 
 object RefreshRateApplier {
+    private val gameCache = HashMap<String, Boolean>()
+    private val knownGamePrefixes = listOf(
+        "com.supercell.", "com.tencent.", "com.activision.", "com.garena.",
+        "com.epicgames.", "com.miHoYo.", "com.riotgames.", "com.mobile.legends",
+        "com.pubg.", "com.dts.freefire"
+    )
+
     fun deviceLabel(): String = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
+
+    @Suppress("DEPRECATION")
+    fun isGamePackage(context: Context, packageName: String?): Boolean {
+        if (packageName.isNullOrEmpty()) return false
+        gameCache[packageName]?.let { return it }
+        val isGame = if (knownGamePrefixes.any { packageName.startsWith(it) }) {
+            true
+        } else {
+            runCatching {
+                val ai = context.packageManager.getApplicationInfo(packageName, 0)
+                ai.category == ApplicationInfo.CATEGORY_GAME ||
+                    (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+            }.getOrDefault(false)
+        }
+        gameCache[packageName] = isGame
+        return isGame
+    }
 
     fun detectSupportedRates(context: Context): List<Int> {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager

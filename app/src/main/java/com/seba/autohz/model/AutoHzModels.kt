@@ -12,7 +12,8 @@ data class AutoHzConfig(
     val showFpsOverlay: Boolean = false,
     val idleDropTo60Hz: Boolean = true,
     val idleDelaySeconds: Int = 2,
-    val videoApps60Hz: Boolean = true
+    val videoApps60Hz: Boolean = true,
+    val gameApps144Hz: Boolean = true
 )
 
 data class DeviceTelemetry(
@@ -23,7 +24,8 @@ data class DeviceTelemetry(
     val screenOn: Boolean = true,
     val hourOfDay: Int = 12,
     val isIdle: Boolean = false,
-    val foregroundPackage: String? = null
+    val foregroundPackage: String? = null,
+    val isForegroundGame: Boolean = false
 )
 
 data class HzDecision(
