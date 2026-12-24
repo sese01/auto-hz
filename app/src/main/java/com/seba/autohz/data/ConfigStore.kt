@@ -45,7 +45,10 @@ object ConfigStore {
                     thermalLimitC = j.optInt("thermalLimitC", 39),
                     nightMode60Hz = j.optBoolean("nightMode60Hz", true),
                     boostOnCharge = j.optBoolean("boostOnCharge", true),
-                    showFpsOverlay = j.optBoolean("showFpsOverlay", false)
+                    showFpsOverlay = j.optBoolean("showFpsOverlay", false),
+                    idleDropTo60Hz = j.optBoolean("idleDropTo60Hz", true),
+                    idleDelaySeconds = j.optInt("idleDelaySeconds", 2),
+                    videoApps60Hz = j.optBoolean("videoApps60Hz", true)
                 )
             }.getOrDefault(AutoHzConfig())
         } else {
@@ -71,6 +74,9 @@ object ConfigStore {
             put("nightMode60Hz", next.nightMode60Hz)
             put("boostOnCharge", next.boostOnCharge)
             put("showFpsOverlay", next.showFpsOverlay)
+            put("idleDropTo60Hz", next.idleDropTo60Hz)
+            put("idleDelaySeconds", next.idleDelaySeconds)
+            put("videoApps60Hz", next.videoApps60Hz)
             put("logs", JSONArray())
         }
         runCatching { file.writeText(j.toString(2)) }

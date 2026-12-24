@@ -5,6 +5,19 @@ import com.seba.autohz.model.DeviceTelemetry
 import com.seba.autohz.model.HzDecision
 
 object HzDecisionEngine {
+    val VIDEO_PACKAGES = setOf(
+        "com.google.android.youtube",
+        "com.netflix.mediaclient",
+        "com.amazon.avod.thirdpartyclient",
+        "com.disney.disneyplus",
+        "com.peacocktv.peacockandroid",
+        "com.zhiliaoapp.musically",
+        "com.google.android.videos",
+        "com.miui.videoplayer",
+        "tv.twitch.android.app",
+        "org.videolan.vlc"
+    )
+
     fun decide(
         config: AutoHzConfig,
         t: DeviceTelemetry,
@@ -27,6 +40,12 @@ object HzDecisionEngine {
         }
         if (t.tempC >= config.thermalLimitC) {
             return HzDecision(minHz, "Protección térmica (${"%.1f".format(t.tempC)}°C)")
+        }
+        if (config.videoApps60Hz && t.foregroundPackage != null && t.foregroundPackage in VIDEO_PACKAGES) {
+            return HzDecision(minHz, "Video detectado (${minHz} Hz)")
+        }
+        if (config.idleDropTo60Hz && t.isIdle) {
+            return HzDecision(minHz, "Pantalla quieta (${config.idleDelaySeconds}s)")
         }
         if (t.isCharging && config.boostOnCharge) {
             return HzDecision(maxHz, "Cargando · máx ($maxHz Hz)")

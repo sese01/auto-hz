@@ -1,9 +1,13 @@
 package com.seba.autohz.engine
 
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.view.Display
 import androidx.core.content.ContextCompat
@@ -31,6 +35,32 @@ object RefreshRateApplier {
             "android.permission.WRITE_SECURE_SETTINGS"
         ) == PackageManager.PERMISSION_GRANTED
 
+    fun hasUsageStats(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    fun getForegroundPackage(context: Context): String? {
+        if (!hasUsageStats(context)) return null
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val end = System.currentTimeMillis()
+        val events = runCatching { usm.queryEvents(end - 30_000L, end) }.getOrNull() ?: return null
+        val event = UsageEvents.Event()
+        var lastPkg: String? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                lastPkg = event.packageName
+            }
+        }
+        return lastPkg
+    }
+
     fun readCurrentHz(context: Context): Int {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         val active = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.roundToInt() ?: 0
@@ -49,7 +79,8 @@ object RefreshRateApplier {
             runCatching {
                 Settings.System.putFloat(cr, "peak_refresh_rate", targetHz.toFloat())
                 Settings.System.putFloat(cr, "min_refresh_rate", 60f)
-                Settings.System.putInt(cr, "is_smart_fps", if (targetHz == 90 || targetHz == 144) 0 else 1)
+                // is_smart_fps=0 forces HyperOS 4 to honor exact hardware mode (60/90/120/144Hz)
+                Settings.System.putInt(cr, "is_smart_fps", 0)
                 wrote = true
             }
         }

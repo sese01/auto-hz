@@ -115,10 +115,11 @@ fun AutoHzScreen(
                 modifier = Modifier.padding(top = 4.dp)
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PermChip("WRITE_SETTINGS", status.hasWriteSettings)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PermChip("WRITE", status.hasWriteSettings)
                 PermChip("SECURE", status.hasWriteSecureSettings)
                 PermChip("OVERLAY", status.hasOverlayPermission)
+                PermChip("USAGE", status.hasUsageStats)
             }
         }
 
@@ -181,6 +182,20 @@ fun AutoHzScreen(
                 subtitle = "Máxima fluidez mientras está conectado",
                 checked = config.boostOnCharge,
                 onCheckedChange = { v -> onUpdateConfig { it.copy(boostOnCharge = v) } }
+            )
+            HorizontalDivider(color = BorderHairline)
+            ToggleRow(
+                title = "60 Hz al estar quieto (2 s)",
+                subtitle = "Baja al mínimo físico si no tocas la pantalla",
+                checked = config.idleDropTo60Hz,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(idleDropTo60Hz = v) } }
+            )
+            HorizontalDivider(color = BorderHairline)
+            ToggleRow(
+                title = "60 Hz automático en videos",
+                subtitle = "YouTube, Netflix, Prime, Disney+, TikTok...",
+                checked = config.videoApps60Hz,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(videoApps60Hz = v) } }
             )
             HorizontalDivider(color = BorderHairline)
             ToggleRow(

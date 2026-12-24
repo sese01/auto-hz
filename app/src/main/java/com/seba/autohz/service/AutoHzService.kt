@@ -47,7 +47,11 @@ class AutoHzService : Service() {
     }
 
     private var lastAppliedHz: Int = -1
+    private var isIdle: Boolean = false
+    private var lastForegroundPkg: String? = null
+    private var lastFgCheckMs: Long = 0L
     private lateinit var overlayManager: FpsOverlayManager
+    private lateinit var idleMonitor: TouchIdleMonitor
 
     private val eventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -59,6 +63,28 @@ class AutoHzService : Service() {
         super.onCreate()
         ConfigStore.load(this)
         overlayManager = FpsOverlayManager(this)
+        idleMonitor = TouchIdleMonitor(
+            context = this,
+            onUserActive = {
+                val wasIdle = isIdle
+                isIdle = false
+                val now = System.currentTimeMillis()
+                val fgChanged = if (now - lastFgCheckMs > 1200L) {
+                    lastFgCheckMs = now
+                    val fg = RefreshRateApplier.getForegroundPackage(this)
+                    val changed = fg != lastForegroundPkg
+                    lastForegroundPkg = fg
+                    changed
+                } else false
+                if (wasIdle || fgChanged) evaluateAndApply(null)
+            },
+            onUserIdle = {
+                if (!isIdle) {
+                    isIdle = true
+                    evaluateAndApply(null)
+                }
+            }
+        )
         ensureChannel()
         val notif = buildNotification(RefreshRateApplier.readCurrentHz(this), "Iniciando...")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -86,6 +112,7 @@ class AutoHzService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(eventReceiver) }
+        idleMonitor.stop()
         overlayManager.hide()
         ConfigStore.updateStatus { it.copy(serviceRunning = false) }
         super.onDestroy()
@@ -108,20 +135,39 @@ class AutoHzService : Service() {
         val tempC = tempTenths / 10f
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val screenOn = pm.isInteractive
+        if (batteryIntent?.action == Intent.ACTION_SCREEN_OFF) {
+            isIdle = true
+            idleMonitor.stop()
+        } else if (batteryIntent?.action == Intent.ACTION_SCREEN_ON) {
+            isIdle = false
+            lastForegroundPkg = RefreshRateApplier.getForegroundPackage(this)
+            lastFgCheckMs = System.currentTimeMillis()
+        }
+
         val telemetry = DeviceTelemetry(
             batteryPct = pct,
             isCharging = charging,
             tempC = tempC,
             powerSaveMode = pm.isPowerSaveMode,
-            screenOn = pm.isInteractive,
-            hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            screenOn = screenOn,
+            hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+            isIdle = isIdle,
+            foregroundPackage = lastForegroundPkg
         )
 
         val hasWs = RefreshRateApplier.hasWriteSettings(this)
         val hasWss = RefreshRateApplier.hasWriteSecureSettings(this)
         val hasOverlay = Settings.canDrawOverlays(this)
+        val hasUsage = RefreshRateApplier.hasUsageStats(this)
         val supportedRates = RefreshRateApplier.detectSupportedRates(this)
         val deviceLabel = RefreshRateApplier.deviceLabel()
+
+        if (cfg.enabled && screenOn && hasOverlay && (cfg.idleDropTo60Hz || cfg.videoApps60Hz)) {
+            idleMonitor.start(cfg.idleDelaySeconds * 1000L)
+        } else {
+            idleMonitor.stop()
+        }
 
         if (!cfg.enabled) {
             overlayManager.hide()
@@ -134,6 +180,7 @@ class AutoHzService : Service() {
                     hasWriteSettings = hasWs,
                     hasWriteSecureSettings = hasWss,
                     hasOverlayPermission = hasOverlay,
+                    hasUsageStats = hasUsage,
                     supportedRates = supportedRates,
                     deviceLabel = deviceLabel
                 )
@@ -169,6 +216,7 @@ class AutoHzService : Service() {
                 hasWriteSettings = hasWs,
                 hasWriteSecureSettings = hasWss,
                 hasOverlayPermission = hasOverlay,
+                hasUsageStats = hasUsage,
                 supportedRates = supportedRates,
                 deviceLabel = deviceLabel
             )

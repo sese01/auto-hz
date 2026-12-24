@@ -9,7 +9,10 @@ data class AutoHzConfig(
     val thermalLimitC: Int = 39,
     val nightMode60Hz: Boolean = true,
     val boostOnCharge: Boolean = true,
-    val showFpsOverlay: Boolean = false
+    val showFpsOverlay: Boolean = false,
+    val idleDropTo60Hz: Boolean = true,
+    val idleDelaySeconds: Int = 2,
+    val videoApps60Hz: Boolean = true
 )
 
 data class DeviceTelemetry(
@@ -18,7 +21,9 @@ data class DeviceTelemetry(
     val tempC: Float = 28.0f,
     val powerSaveMode: Boolean = false,
     val screenOn: Boolean = true,
-    val hourOfDay: Int = 12
+    val hourOfDay: Int = 12,
+    val isIdle: Boolean = false,
+    val foregroundPackage: String? = null
 )
 
 data class HzDecision(
@@ -40,6 +45,7 @@ data class AutoHzStatus(
     val hasWriteSettings: Boolean = false,
     val hasWriteSecureSettings: Boolean = false,
     val hasOverlayPermission: Boolean = false,
+    val hasUsageStats: Boolean = false,
     val supportedRates: List<Int> = listOf(60, 90, 120, 144),
     val deviceLabel: String = "",
     val logs: List<HzLogEntry> = emptyList()
