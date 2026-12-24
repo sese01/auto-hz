@@ -22,22 +22,27 @@ class FpsOverlayManager(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var badgeView: TextView? = null
-    private var showing = false
+    @Volatile
+    private var enabled = false
+    private var lastFallbackHz = 60
+
+    private val delayedRefreshRunnable = Runnable { refreshFromDisplay(lastFallbackHz) }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
         override fun onDisplayRemoved(displayId: Int) = Unit
         override fun onDisplayChanged(displayId: Int) {
             if (displayId == Display.DEFAULT_DISPLAY) {
-                refreshFromDisplay()
+                refreshFromDisplay(lastFallbackHz)
             }
         }
     }
 
     fun show() {
-        if (showing || !Settings.canDrawOverlays(context)) return
+        if (!Settings.canDrawOverlays(context)) return
+        enabled = true
         mainHandler.post {
-            if (showing) return@post
+            if (!enabled || badgeView != null) return@post
             val density = context.resources.displayMetrics.density
             val dp = { v: Int -> (v * density).roundToInt() }
 
@@ -49,11 +54,9 @@ class FpsOverlayManager(private val context: Context) {
 
             val tv = TextView(context).apply {
                 background = bg
-                setTextColor(Color.parseColor("#34C759"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.MONOSPACE
                 setPadding(dp(8), dp(3), dp(8), dp(3))
-                text = "${readDisplayHz()} Hz"
             }
 
             val statusBarHeight = run {
@@ -78,34 +81,47 @@ class FpsOverlayManager(private val context: Context) {
             runCatching {
                 windowManager.addView(tv, params)
                 badgeView = tv
-                showing = true
                 displayManager.registerDisplayListener(displayListener, mainHandler)
+                refreshFromDisplay(lastFallbackHz)
             }
         }
     }
 
     fun updateHint(hz: Int) {
-        if (!showing) return
+        lastFallbackHz = hz
+        if (!enabled) return
         mainHandler.post {
-            badgeView?.text = "${readDisplayHz(fallback = hz)} Hz"
+            refreshFromDisplay(hz)
+            mainHandler.removeCallbacks(delayedRefreshRunnable)
+            mainHandler.postDelayed(delayedRefreshRunnable, 300L)
+            mainHandler.postDelayed({ if (enabled) refreshFromDisplay(lastFallbackHz) }, 800L)
         }
     }
 
     fun hide() {
-        if (!showing) return
+        enabled = false
         mainHandler.post {
+            mainHandler.removeCallbacksAndMessages(null)
             runCatching { displayManager.unregisterDisplayListener(displayListener) }
             badgeView?.let { runCatching { windowManager.removeView(it) } }
             badgeView = null
-            showing = false
         }
     }
 
-    private fun refreshFromDisplay() {
-        badgeView?.text = "${readDisplayHz()} Hz"
+    private fun refreshFromDisplay(fallback: Int) {
+        val tv = badgeView ?: return
+        val hz = readDisplayHz(fallback)
+        tv.text = "$hz Hz"
+        tv.setTextColor(
+            when {
+                hz <= 65 -> Color.parseColor("#34C759") // Verde: ahorrando batería
+                hz <= 95 -> Color.parseColor("#FFD60A") // Ámbar: equilibrado
+                else -> Color.parseColor("#FFFFFF")     // Blanco: máxima fluidez
+            }
+        )
     }
 
-    private fun readDisplayHz(fallback: Int = 60): Int {
+    private fun readDisplayHz(fallback: Int): Int {
         val d = displayManager.getDisplay(Display.DEFAULT_DISPLAY) ?: return fallback
         return d.refreshRate.roundToInt()
     }
