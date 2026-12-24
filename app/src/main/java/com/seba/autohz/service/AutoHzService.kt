@@ -12,6 +12,8 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
@@ -52,6 +54,23 @@ class AutoHzService : Service() {
     private var lastFgCheckMs: Long = 0L
     private lateinit var overlayManager: FpsOverlayManager
     private lateinit var idleMonitor: TouchIdleMonitor
+    private lateinit var workerThread: HandlerThread
+    private lateinit var workerHandler: Handler
+
+    private val fgCheckRunnable = object : Runnable {
+        override fun run() {
+            val fg = RefreshRateApplier.getForegroundPackage(this@AutoHzService)
+            if (fg != lastForegroundPkg) {
+                lastForegroundPkg = fg
+                evaluateAndApply(null)
+            }
+            val cfg = ConfigStore.load(this@AutoHzService)
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (cfg.enabled && pm.isInteractive && (cfg.videoApps60Hz || cfg.gameApps144Hz)) {
+                workerHandler.postDelayed(this, 4000L)
+            }
+        }
+    }
 
     private val eventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -62,26 +81,32 @@ class AutoHzService : Service() {
     override fun onCreate() {
         super.onCreate()
         ConfigStore.load(this)
+        workerThread = HandlerThread("AutoHzWorker").apply { start() }
+        workerHandler = Handler(workerThread.looper)
         overlayManager = FpsOverlayManager(this)
         idleMonitor = TouchIdleMonitor(
             context = this,
             onUserActive = {
-                val wasIdle = isIdle
-                isIdle = false
-                val now = System.currentTimeMillis()
-                val fgChanged = if (now - lastFgCheckMs > 1200L) {
-                    lastFgCheckMs = now
-                    val fg = RefreshRateApplier.getForegroundPackage(this)
-                    val changed = fg != lastForegroundPkg
-                    lastForegroundPkg = fg
-                    changed
-                } else false
-                if (wasIdle || fgChanged) evaluateAndApply(null)
+                workerHandler.post {
+                    val wasIdle = isIdle
+                    isIdle = false
+                    val now = System.currentTimeMillis()
+                    val fgChanged = if (now - lastFgCheckMs > 1200L) {
+                        lastFgCheckMs = now
+                        val fg = RefreshRateApplier.getForegroundPackage(this)
+                        val changed = fg != lastForegroundPkg
+                        lastForegroundPkg = fg
+                        changed
+                    } else false
+                    if (wasIdle || fgChanged) evaluateAndApply(null)
+                }
             },
             onUserIdle = {
-                if (!isIdle) {
-                    isIdle = true
-                    evaluateAndApply(null)
+                workerHandler.post {
+                    if (!isIdle) {
+                        isIdle = true
+                        evaluateAndApply(null)
+                    }
                 }
             }
         )
@@ -112,6 +137,8 @@ class AutoHzService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(eventReceiver) }
+        workerHandler.removeCallbacksAndMessages(null)
+        workerThread.quitSafely()
         idleMonitor.stop()
         overlayManager.hide()
         ConfigStore.updateStatus { it.copy(serviceRunning = false) }
@@ -139,7 +166,7 @@ class AutoHzService : Service() {
         if (batteryIntent?.action == Intent.ACTION_SCREEN_OFF) {
             isIdle = true
             idleMonitor.stop()
-            // Do not force a 60Hz modeset while screen is already off (saves 0 battery and avoids unlock lag)
+            workerHandler.removeCallbacks(fgCheckRunnable)
             return
         } else if (batteryIntent?.action == Intent.ACTION_SCREEN_ON) {
             isIdle = false
@@ -167,10 +194,15 @@ class AutoHzService : Service() {
         val supportedRates = RefreshRateApplier.detectSupportedRates(this)
         val deviceLabel = RefreshRateApplier.deviceLabel()
 
-        if (cfg.enabled && screenOn && hasOverlay && (cfg.idleDropTo60Hz || cfg.videoApps60Hz || cfg.gameApps144Hz)) {
+        if (cfg.enabled && screenOn && hasOverlay && cfg.idleDropTo60Hz) {
             idleMonitor.start(cfg.idleDelaySeconds * 1000L)
         } else {
             idleMonitor.stop()
+        }
+
+        workerHandler.removeCallbacks(fgCheckRunnable)
+        if (cfg.enabled && screenOn && !cfg.idleDropTo60Hz && (cfg.videoApps60Hz || cfg.gameApps144Hz)) {
+            workerHandler.postDelayed(fgCheckRunnable, 4000L)
         }
 
         if (!cfg.enabled) {

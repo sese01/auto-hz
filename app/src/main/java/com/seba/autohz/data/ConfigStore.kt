@@ -46,8 +46,8 @@ object ConfigStore {
                     nightMode60Hz = j.optBoolean("nightMode60Hz", true),
                     boostOnCharge = j.optBoolean("boostOnCharge", true),
                     showFpsOverlay = j.optBoolean("showFpsOverlay", false),
-                    idleDropTo60Hz = j.optBoolean("idleDropTo60Hz", true),
-                    idleDelaySeconds = j.optInt("idleDelaySeconds", 2),
+                    idleDropTo60Hz = j.optBoolean("idleDropTo60Hz", false),
+                    idleDelaySeconds = j.optInt("idleDelaySeconds", 15),
                     videoApps60Hz = j.optBoolean("videoApps60Hz", true),
                     gameApps144Hz = j.optBoolean("gameApps144Hz", true),
                     customAppRates = buildMap {

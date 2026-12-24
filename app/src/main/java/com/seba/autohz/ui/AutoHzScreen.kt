@@ -201,8 +201,8 @@ fun AutoHzScreen(
             )
             HorizontalDivider(color = BorderHairline)
             ToggleRow(
-                title = "60 Hz al estar quieto (2 s)",
-                subtitle = "Baja al mínimo físico si no tocas la pantalla",
+                title = "60 Hz al estar quieto (${config.idleDelaySeconds} s)",
+                subtitle = "Opcional · puede causar micro-pausa al volver a tocar",
                 checked = config.idleDropTo60Hz,
                 onCheckedChange = { v -> onUpdateConfig { it.copy(idleDropTo60Hz = v) } }
             )

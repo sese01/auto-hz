@@ -10,8 +10,8 @@ data class AutoHzConfig(
     val nightMode60Hz: Boolean = true,
     val boostOnCharge: Boolean = true,
     val showFpsOverlay: Boolean = false,
-    val idleDropTo60Hz: Boolean = true,
-    val idleDelaySeconds: Int = 2,
+    val idleDropTo60Hz: Boolean = false,
+    val idleDelaySeconds: Int = 15,
     val videoApps60Hz: Boolean = true,
     val gameApps144Hz: Boolean = true,
     val customAppRates: Map<String, Int> = emptyMap()
