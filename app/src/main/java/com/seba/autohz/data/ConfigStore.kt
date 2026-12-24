@@ -44,7 +44,8 @@ object ConfigStore {
                     lowBatteryThreshold = j.optInt("lowBatteryThreshold", 25),
                     thermalLimitC = j.optInt("thermalLimitC", 39),
                     nightMode60Hz = j.optBoolean("nightMode60Hz", true),
-                    boostOnCharge = j.optBoolean("boostOnCharge", true)
+                    boostOnCharge = j.optBoolean("boostOnCharge", true),
+                    showFpsOverlay = j.optBoolean("showFpsOverlay", false)
                 )
             }.getOrDefault(AutoHzConfig())
         } else {
@@ -69,6 +70,7 @@ object ConfigStore {
             put("thermalLimitC", next.thermalLimitC)
             put("nightMode60Hz", next.nightMode60Hz)
             put("boostOnCharge", next.boostOnCharge)
+            put("showFpsOverlay", next.showFpsOverlay)
             put("logs", JSONArray())
         }
         runCatching { file.writeText(j.toString(2)) }

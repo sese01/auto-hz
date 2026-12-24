@@ -14,6 +14,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.seba.autohz.MainActivity
@@ -46,6 +47,7 @@ class AutoHzService : Service() {
     }
 
     private var lastAppliedHz: Int = -1
+    private lateinit var overlayManager: FpsOverlayManager
 
     private val eventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -56,6 +58,7 @@ class AutoHzService : Service() {
     override fun onCreate() {
         super.onCreate()
         ConfigStore.load(this)
+        overlayManager = FpsOverlayManager(this)
         ensureChannel()
         val notif = buildNotification(RefreshRateApplier.readCurrentHz(this), "Iniciando...")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -83,6 +86,7 @@ class AutoHzService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(eventReceiver) }
+        overlayManager.hide()
         ConfigStore.updateStatus { it.copy(serviceRunning = false) }
         super.onDestroy()
     }
@@ -115,8 +119,10 @@ class AutoHzService : Service() {
 
         val hasWs = RefreshRateApplier.hasWriteSettings(this)
         val hasWss = RefreshRateApplier.hasWriteSecureSettings(this)
+        val hasOverlay = Settings.canDrawOverlays(this)
 
         if (!cfg.enabled) {
+            overlayManager.hide()
             val current = RefreshRateApplier.readCurrentHz(this)
             ConfigStore.updateStatus {
                 it.copy(
@@ -124,7 +130,8 @@ class AutoHzService : Service() {
                     reason = "Motor en pausa",
                     telemetry = telemetry,
                     hasWriteSettings = hasWs,
-                    hasWriteSecureSettings = hasWss
+                    hasWriteSecureSettings = hasWss,
+                    hasOverlayPermission = hasOverlay
                 )
             }
             updateNotification(current, "Motor en pausa")
@@ -143,13 +150,21 @@ class AutoHzService : Service() {
         val shownHz = if (hasWs || hasWss) decision.targetHz else RefreshRateApplier.readCurrentHz(this)
         val shownReason = if (hasWs || hasWss) decision.reason else "Faltan permisos ADB"
 
+        if (cfg.showFpsOverlay && hasOverlay) {
+            overlayManager.show()
+            overlayManager.updateHint(shownHz)
+        } else {
+            overlayManager.hide()
+        }
+
         ConfigStore.updateStatus {
             it.copy(
                 currentHz = shownHz,
                 reason = shownReason,
                 telemetry = telemetry,
                 hasWriteSettings = hasWs,
-                hasWriteSecureSettings = hasWss
+                hasWriteSecureSettings = hasWss,
+                hasOverlayPermission = hasOverlay
             )
         }
         updateNotification(shownHz, shownReason)

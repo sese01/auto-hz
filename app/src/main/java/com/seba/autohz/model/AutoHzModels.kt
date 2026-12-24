@@ -8,7 +8,8 @@ data class AutoHzConfig(
     val lowBatteryThreshold: Int = 25,
     val thermalLimitC: Int = 39,
     val nightMode60Hz: Boolean = true,
-    val boostOnCharge: Boolean = true
+    val boostOnCharge: Boolean = true,
+    val showFpsOverlay: Boolean = false
 )
 
 data class DeviceTelemetry(
@@ -38,5 +39,6 @@ data class AutoHzStatus(
     val serviceRunning: Boolean = false,
     val hasWriteSettings: Boolean = false,
     val hasWriteSecureSettings: Boolean = false,
+    val hasOverlayPermission: Boolean = false,
     val logs: List<HzLogEntry> = emptyList()
 )

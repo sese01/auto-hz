@@ -106,9 +106,10 @@ fun AutoHzScreen(
                 modifier = Modifier.padding(top = 4.dp)
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PermChip("WRITE_SETTINGS", status.hasWriteSettings)
-                PermChip("SECURE_SETTINGS", status.hasWriteSecureSettings)
+                PermChip("SECURE", status.hasWriteSecureSettings)
+                PermChip("OVERLAY", status.hasOverlayPermission)
             }
         }
 
@@ -175,6 +176,13 @@ fun AutoHzScreen(
                 subtitle = "Máxima fluidez mientras está conectado",
                 checked = config.boostOnCharge,
                 onCheckedChange = { v -> onUpdateConfig { it.copy(boostOnCharge = v) } }
+            )
+            HorizontalDivider(color = BorderHairline)
+            ToggleRow(
+                title = "Mostrar Hz/FPS arriba",
+                subtitle = "Indicador pequeño flotante en la parte superior",
+                checked = config.showFpsOverlay,
+                onCheckedChange = { v -> onUpdateConfig { it.copy(showFpsOverlay = v) } }
             )
         }
 
